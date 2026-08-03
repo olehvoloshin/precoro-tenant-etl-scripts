@@ -51,19 +51,19 @@ class BaseSuppliersMapper:
             return None
 
         normalized = suppliers.copy()
-
+        
         account_setup = constants.config.get("AccountSetup", {})
         if account_setup and "supplierLegalEntities" in normalized.columns:
             exploded_rows = []
             for _, row in normalized.iterrows():
                 legal_entities_data = gs.parse_objs(row.get("supplierLegalEntities"))
                 entities = legal_entities_data.get("data", [])
-
+                
                 if entities:
                     for entity in entities:
                         new_row = row.copy()
                         legal_entity_id = str(entity.get("legalEntity", {}).get("id"))
-                        subsidiary_id = account_setup.get(legal_entity_id, dynamics_company_id)
+                        subsidiary_id = account_setup.get("legalEntity", {}).get(legal_entity_id, dynamics_company_id)
                         new_row["subsidiaryId"] = subsidiary_id
                         exploded_rows.append(new_row)
                 else:
