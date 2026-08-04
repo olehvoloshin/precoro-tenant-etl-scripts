@@ -1,4 +1,5 @@
 from constants import *
+import constants
 import pandas as pd
 import gluestick as gs
 from utils import filter_out_previously_imported
@@ -9,11 +10,17 @@ def map_document_custom_fields(dimensions, dimensions_values):
     if dimensions is None or dimensions.empty or dimensions_values is None or dimensions_values.empty:
         return None
 
-    account_setup_enabled = bool(ACCOUNT_SETUP.get("enabled") and BC_COMPANY_TO_LEGAL_ENTITY_ID)
+    # getattr with a default: tenants that never had AccountSetup wired up don't
+    # define these constants in their constants.py at all, and a bare ACCOUNT_SETUP
+    # reference would raise NameError and crash the whole ETL run rather than
+    # just skipping the multi-LE path.
+    account_setup = getattr(constants, "ACCOUNT_SETUP", {}) or {}
+    bc_company_to_legal_entity_id = getattr(constants, "BC_COMPANY_TO_LEGAL_ENTITY_ID", {}) or {}
+    account_setup_enabled = bool(account_setup.get("enabled") and bc_company_to_legal_entity_id)
 
     if account_setup_enabled:
         # Multi-legal-entity tenant: process every configured BC company, not just one.
-        company_ids = list(BC_COMPANY_TO_LEGAL_ENTITY_ID.keys())
+        company_ids = list(bc_company_to_legal_entity_id.keys())
         dimensions = dimensions[dimensions["company_id"].isin(company_ids)]
         dimensions_values = dimensions_values[dimensions_values["company_id"].isin(company_ids)]
     else:
@@ -68,7 +75,7 @@ def map_document_custom_fields(dimensions, dimensions_values):
 
         dimensions_values_to_add["custom_field_id"] = dcf_id
         dimensions_values_to_add["legalEntityId"] = (
-            dimensions_values_to_add["company_id"].map(BC_COMPANY_TO_LEGAL_ENTITY_ID)
+            dimensions_values_to_add["company_id"].map(bc_company_to_legal_entity_id)
             if account_setup_enabled
             else None
         )
