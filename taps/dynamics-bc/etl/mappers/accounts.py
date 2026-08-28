@@ -64,12 +64,17 @@ def map_accounts(accounts):
     if accounts is None or accounts.empty:
         return None
 
-    account_setup = constants.ACCOUNT_SETUP
-    account_setup_enabled = bool(account_setup.get("enabled") and constants.BC_COMPANY_TO_LEGAL_ENTITY_ID)
+    # getattr with a default: tenants that never had AccountSetup wired up don't
+    # define these constants in their constants.py at all, and a direct
+    # constants.ACCOUNT_SETUP access would raise AttributeError and crash the
+    # whole ETL run rather than just skipping the multi-LE path.
+    account_setup = getattr(constants, "ACCOUNT_SETUP", {}) or {}
+    bc_company_to_legal_entity_id = getattr(constants, "BC_COMPANY_TO_LEGAL_ENTITY_ID", {}) or {}
+    account_setup_enabled = bool(account_setup.get("enabled") and bc_company_to_legal_entity_id)
 
     if account_setup_enabled:
         # Multi-legal-entity tenant: process every configured BC company, not just one.
-        accounts = accounts[accounts["company_id"].isin(constants.BC_COMPANY_TO_LEGAL_ENTITY_ID)]
+        accounts = accounts[accounts["company_id"].isin(bc_company_to_legal_entity_id)]
     else:
         # Legacy single-company tenant. Falls back to dynamics_company_id, which may be
         # unset for AccountSetup tenants — in that case there's nothing to filter by.
@@ -96,7 +101,7 @@ def map_accounts(accounts):
     posting_accounts = []
     for company_id, company_accounts in accounts.groupby("company_id", sort=False):
         legal_entity_id = (
-            constants.BC_COMPANY_TO_LEGAL_ENTITY_ID.get(company_id) if account_setup_enabled else None
+            bc_company_to_legal_entity_id.get(company_id) if account_setup_enabled else None
         )
 
         # Map Dynamics records into Precoro payload shape.
