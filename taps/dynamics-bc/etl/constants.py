@@ -31,6 +31,17 @@ item_custom_field_names = config.get("itemCustomFields") or {}
 document_custom_field_names = config.get("documentCustomFields") or {}
 dynamics_company_id = config.get("dynamics_company_id")
 
+# Multi-legal-entity (AccountSetup) support. ACCOUNT_SETUP is {} for tenants that
+# don't have it configured, so downstream mappers checking ACCOUNT_SETUP.get("enabled")
+# fall back to the legacy single-company (dynamics_company_id) path instead of erroring.
+ACCOUNT_SETUP = config.get("AccountSetup") or {}
+# Reverse of AccountSetup.legalEntity ({precoroLegalEntityId: bcCompanyGuid}) -
+# BC company guid -> Precoro legal entity id, since mappers look up by company_id.
+BC_COMPANY_TO_LEGAL_ENTITY_ID = {
+    str(company_guid): str(legal_entity_id)
+    for legal_entity_id, company_guid in ACCOUNT_SETUP.get("legalEntity", {}).items()
+}
+
 PRECORO_API_URL = config.get("base_url", "https://api.precoro.com")
 if not PRECORO_API_URL.startswith("https://"):
     PRECORO_API_URL = f"https://{PRECORO_API_URL}"
